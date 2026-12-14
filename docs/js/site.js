@@ -163,6 +163,31 @@ function renderChecks(checks) {
   )).join('');
 }
 
+function renderSpec(spec) {
+  $('spec-list').innerHTML = spec.map((item) => (
+    `<div class="spec-row"><dt>${esc(item.label)}</dt><dd>${esc(item.value)}<details><summary>出處</summary><p class="source">${esc(item.source)}</p></details></dd></div>`
+  )).join('');
+}
+
+function renderTodo(decisions, designers) {
+  $('decision-list').innerHTML = decisions.map((item) => (
+    `<li><strong>${esc(item.title)}</strong><span>${esc(item.detail)}</span><span class="source">${esc(item.source)}</span></li>`
+  )).join('') || '<li>目前沒有。</li>';
+  const fixes = [];
+  for (const d of designers) {
+    for (const row of d.interfaces || []) {
+      if (alertStatus(row.status)) fixes.push({ status: row.status, title: `${row.pair}：${row.dimension}`, detail: row.note || row.mustMatch, href: '#interfaces' });
+    }
+    for (const check of d.checks || []) {
+      if (alertStatus(check.status)) fixes.push({ status: check.status, title: check.title, detail: check.detail, href: '#checks' });
+    }
+  }
+  $('fix-list').innerHTML = fixes.map((item) => (
+    `<li>${badge(item.status)} <a href="${item.href}"><strong>${esc(item.title)}</strong></a><span>${esc(item.detail)}</span></li>`
+  )).join('') || '<li>目前沒有。</li>';
+  return decisions.length + fixes.length;
+}
+
 function show(id) {
   $(id).hidden = false;
 }
@@ -175,14 +200,21 @@ async function main() {
     if (!response.ok) throw new Error(String(response.status));
     data = await response.json();
   } catch (error) {
-    status.textContent = '執行長，資料檔讀不到。請用網站伺服器打開這個資料夾，不要直接用檔案總管點 index.html。';
+    status.textContent = '資料檔讀不到。請用網站伺服器打開這個資料夾，不要直接用檔案總管點 index.html。';
     return;
   }
   const designers = [...(data.designers || [])].sort(byOrder);
   document.title = `${data.site?.title || '風力發電教具總站'} v${data.site?.version || ''}`.trim();
   $('site-title').textContent = data.site?.title || '風力發電教具總站';
-  $('eyebrow').textContent = `v${data.site?.version || ''}　給執行長`;
+  $('eyebrow').textContent = `v${data.site?.version || ''}　給${data.site?.audience || '老師與學生'}`;
+  if (data.site?.lede) $('lede').textContent = data.site.lede;
   status.hidden = true;
+  if ((data.site?.spec || []).length) {
+    renderSpec(data.site.spec);
+    show('spec');
+  }
+  renderTodo(data.site?.decisions || [], designers);
+  show('todo');
   renderCards(designers);
   show('designers');
   const interfaces = designers.flatMap((d) => d.interfaces || []);
@@ -201,7 +233,8 @@ async function main() {
     show('checks');
   }
   const count = designers.length;
-  $('colophon-text').textContent = `執行長，現在收了 ${count} 個設計器。要再加一個，請看倉庫 README 的「如何新增一個設計器」：改 docs/data/components.json 的一筆就會多一張卡片，接口表和組裝圖也跟著重畫。總站不複製各設計器的程式。本版不要開 GitHub Pages；之後若要開，用 main 分支的 /docs。`;
+  const readAt = data.site?.readAt ? `資料依各設計器 ${data.site.readAt} 的程式整理。` : '';
+  $('colophon-text').textContent = `${readAt}現在收了 ${count} 個設計器。設計器更新後，在倉庫執行 npm run check-updates 可看出哪一張卡片過時；要改數字或新增設計器，請看 README。總站不複製各設計器的程式。`;
 }
 
 main();

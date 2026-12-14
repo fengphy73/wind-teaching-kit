@@ -10,6 +10,10 @@ function fail(message) {
   errors.push(message);
 }
 
+function needString(obj, key, where) {
+  if (!obj || typeof obj[key] !== 'string' || !obj[key].trim()) fail(`${where} 的 ${key} 要是非空字串`);
+}
+
 const dataPath = join(docs, 'data', 'components.json');
 let data;
 try {
@@ -22,6 +26,16 @@ try {
 if (!data.site || typeof data.site.title !== 'string' || !data.site.title.trim()) fail('site.title 要是非空字串');
 if (!data.site || typeof data.site.version !== 'string' || !data.site.version.trim()) fail('site.version 要是非空字串');
 if (!Array.isArray(data.designers) || data.designers.length === 0) fail('designers 要是非空陣列');
+for (const item of data.site?.spec || []) {
+  needString(item, 'label', '整機規格');
+  needString(item, 'value', '整機規格');
+  needString(item, 'source', '整機規格');
+}
+for (const item of data.site?.decisions || []) {
+  needString(item, 'title', '待決定');
+  needString(item, 'detail', '待決定');
+  needString(item, 'source', '待決定');
+}
 
 const ids = new Set();
 const orders = new Set();
@@ -31,9 +45,6 @@ const urls = new Set();
 const STATUSES = new Set(['match', 'mismatch', 'unconfirmed']);
 const CHECKS = new Set(['pass', 'warn', 'unconfirmed']);
 
-function needString(obj, key, where) {
-  if (!obj || typeof obj[key] !== 'string' || !obj[key].trim()) fail(`${where} 的 ${key} 要是非空字串`);
-}
 
 function needHttps(value, where) {
   let url;
@@ -174,11 +185,12 @@ async function checkUrl(url) {
   }
 }
 
-await Promise.all([...urls].map(checkUrl));
+const offline = process.argv.includes('--offline');
+if (!offline) await Promise.all([...urls].map(checkUrl));
 
 if (errors.length) {
   console.error(`檢查沒過，共 ${errors.length} 項：`);
   for (const error of errors) console.error(' - ' + error);
   process.exit(1);
 }
-console.log(`通過。${data.designers.length} 個設計器，${interfaceIds.size} 列接口，${nodeOrders.size} 個組裝節點，${urls.size} 個連結都有回應。`);
+console.log(`通過。${data.designers.length} 個設計器，${interfaceIds.size} 列接口，${nodeOrders.size} 個組裝節點，${urls.size} 個連結${offline ? '（離線模式，沒有實際連線）' : '都有回應'}。`);
