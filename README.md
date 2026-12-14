@@ -1,19 +1,39 @@
 # 風力發電教具總站
 
-給執行長的入口目錄。葉片、齒輪、底座各自留在原來的倉庫維護，這個網站只放卡片、接口對照、組裝關係和 KidWind 檢核，不複製它們的程式。
+給老師與學生的入口頁。葉片、齒輪、底座各自留在原來的倉庫維護，這個網站只放整機規格、待決定事項、設計器卡片、接口對照、組裝關係和 KidWind 檢核，不複製它們的程式。
 
-網站在 `docs/`。路徑都是相對的，之後若要開 GitHub Pages，用 main 分支的 `/docs`。本版不要開 Pages，也不要合併尚未看過的內容。
+網站在 `docs/`。路徑都是相對的，要開 GitHub Pages 時，用 main 分支的 `/docs`。
+
+頁面由上到下：
+
+1. **整機規格**：三個設計器共用的數字（葉輪直徑、片數、齒輪比、發電機、整機重）。
+2. **待決定與待確認**：要老師拍板的事，加上下面接口表和檢核裡所有標黃的項目，自動集中成一張清單。
+3. **設計器**：每個設計器一張卡片，有縮圖、版本、預設值和「開啟設計器」連結。
+4. **接口對照**：兩個零件相接時，哪些尺寸兩邊要一樣。
+5. **組裝關係**：從葉片到底板、尾翼的順序。
+6. **KidWind 檢核**：圓柱包絡、高度、防傾倒等。
 
 ## 本機預覽
 
 需要 Node.js 18 以上。不必安裝套件。
 
 ```bash
-npm test
+npm test                 # 檢查資料檔，並實際連線每個網址
+npm run test:offline     # 同上，但不連網
+npm run check-updates    # 看哪個設計器的 main 比卡片記的還新
 python3 -m http.server 8765 --directory docs
 ```
 
 然後打開 <http://127.0.0.1:8765/>。不要用檔案總管直接點 `index.html`，頁面要讀 `data/components.json`，需要網站伺服器。
+
+## 更新一個設計器
+
+設計器改版後，卡片上的數字不會自己變。`npm run check-updates` 會列出哪個設計器的 main 已經比卡片記的 `commit` 新，並給一個 GitHub 比較連結。照那個連結看改了什麼，再：
+
+1. 改 `components.json` 那一筆的 `version`、`versionSource`、`commit`，以及受影響的 `defaults`、`computed`、`interfaces`、`checks`。
+2. 重截縮圖（1440×900 畫面），覆蓋 `docs/assets/` 裡同名的 PNG。
+3. 改 `site.readAt` 為讀取日期。若共用規格或待決定事項有變，一併改 `site.spec`、`site.decisions`。
+4. 跑 `npm test`。
 
 ## 如何新增一個設計器
 
@@ -73,15 +93,25 @@ python3 -m http.server 8765 --directory docs
 
 ## 現在收了哪三個
 
-數字以各倉庫 main 的原始碼為準。README 若和程式不同，以程式為準。
+數字以各倉庫 main 的原始碼為準（讀取日 2026-12-14）。README 若和程式不同，以程式為準。
 
 | 設計器 | 版本 | 版本出處 | 讀取時的 commit |
 | --- | --- | --- | --- |
-| 葉片壓模設計器 | 1.3.0 | `index.html` 標題 | `38774f46cfe4631ad52fe2bbef3688f8dc7fc3a7` |
+| 葉片壓模設計器 | 1.8.0 | `index.html` 標題與 README | `860d67a53a9b60540d0f7371f2cf8f7e2896cacf` |
 | 風力齒輪設計室 | 1.3.4 | `package.json` 與 `src/app.jsx` | `e65b1c5322a8fa37072fd3197b5bc33458034a99` |
-| 底座支架設計器 | 1.0.0 | `package.json` 與 `src/calc.mjs` 的 `VERSION` | `c16d3dad3cc2828ef3cf6942c58696b0edc66546` |
+| 底座支架設計器 | 1.2.13 | `package.json` 與 `src/calc.mjs` 的 `VERSION` | `87c6dffc3b32b21823a592716938ecaf139293a7` |
 
 齒輪設計室的 README 標題仍寫 v1.3.1，頁面和 `package.json` 是 1.3.4。
+
+`site` 底下除了標題與版本，還有：
+
+| 欄位 | 寫什麼 |
+| --- | --- |
+| `audience` | 頁首「給誰看」 |
+| `lede` | 頁首說明 |
+| `readAt` | 資料讀取日期，顯示在頁尾 |
+| `spec` | 整機規格，每項有 `label`、`value`、`source` |
+| `decisions` | 要決定的事，每項有 `title`、`detail`、`source` |
 
 ## 檔案
 
@@ -92,4 +122,5 @@ python3 -m http.server 8765 --directory docs
 | `docs/js/site.js` | 讀資料檔並畫出卡片、接口表、組裝圖、檢核 |
 | `docs/data/components.json` | 唯一的元件資料 |
 | `docs/assets/` | 各設計器預設畫面的縮圖 |
-| `scripts/validate.mjs` | `npm test` 執行的檢查 |
+| `scripts/validate.mjs` | `npm test` 執行的檢查，加 `--offline` 不連網 |
+| `scripts/check-updates.mjs` | 比對各設計器 main 的最新 commit |
