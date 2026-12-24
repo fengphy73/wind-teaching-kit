@@ -71,15 +71,17 @@ export function makeChart(host, { title, table = true }) {
     const x0 = xs[0];
     const x1 = xs.at(-1);
     const top = Math.max(1e-3, ...data.series.flatMap((s) => s.points.map((p) => p.y)), ...(data.dots || []).map((p) => p.y));
-    const stepY = niceStep(top * 1.05, 4);
+    const low = data.signed ? Math.min(0, ...data.series.flatMap((s) => s.points.map((p) => p.y))) : 0;
+    const stepY = niceStep((top - low) * 1.05, 4);
     const y1 = Math.ceil((top * 1.05) / stepY) * stepY;
+    const y0 = Math.floor(low / stepY) * stepY;
     const X = (x) => M.l + ((x - x0) / (x1 - x0)) * (W - M.l - M.r);
-    const Y = (y) => H - M.b - (Math.max(0, y) / y1) * (H - M.t - M.b);
+    const Y = (y) => H - M.b - ((Math.max(y0, y) - y0) / (y1 - y0)) * (H - M.t - M.b);
     scale = { X, Y, W, H, x0, x1 };
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.replaceChildren();
-    for (let y = 0; y <= y1 + 1e-9; y += stepY) {
-      svg.append(el('line', { x1: M.l, x2: W - M.r, y1: Y(y), y2: Y(y), stroke: y ? '#e8e2d6' : '#8a97a5' }));
+    for (let y = y0; y <= y1 + 1e-9; y += stepY) {
+      svg.append(el('line', { x1: M.l, x2: W - M.r, y1: Y(y), y2: Y(y), stroke: Math.abs(y) > 1e-9 ? '#e8e2d6' : '#8a97a5' }));
       svg.append(el('text', { x: M.l - 8, y: Y(y) + 4, 'text-anchor': 'end' }, trim(y)));
     }
     const stepX = niceStep(x1 - x0, 6);

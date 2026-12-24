@@ -23,6 +23,15 @@
   </header>
 
   <main class="wrap">
+    <nav aria-label="頁面章節">
+      <a href="#flow-title">能量流向</a>
+      <a href="#charts-title">曲線圖</a>
+      <a href="#tasks-title">學習任務</a>
+      <a href="#real-title">實測比對</a>
+      <a href="#press-title">翼型壓力</a>
+      <a href="#h2-title">電解產氫</a>
+      <a href="#about-title">計算說明</a>
+    </nav>
     <div class="lab">
       <section class="stage" aria-labelledby="stage-title">
         <h2 id="stage-title" class="sr">風機與即時數據</h2>
@@ -58,7 +67,7 @@
     <section aria-labelledby="charts-title">
       <h2 id="charts-title">曲線圖</h2>
       <p>圓點是目前的設定。其他設定不變，只改橫軸那一項。</p>
-      <p class="legend" id="legend" hidden><span class="key now"></span>目前設計　<span class="key old"></span>記住的設計</p>
+      <p class="legend compare" hidden><span class="key now"></span>目前設計　<span class="key old"></span>記住的設計</p>
       <div class="charts" id="charts"></div>
       <div class="row">
         <button type="button" id="csv">下載結果 CSV</button>
@@ -121,11 +130,59 @@
       </div>
     </section>
 
+    <section aria-labelledby="press-title">
+      <h2 id="press-title">翼型壓力分布</h2>
+      <p>把葉片切一刀來看。上表面氣流快，壓力比周圍低，像被往上吸；下表面的壓力比上表面高。兩邊的壓力差就是升力。</p>
+      <div class="two">
+        <div>
+          <div class="field">
+            <label for="cut">切在哪裡 <output id="cut-out"></output></label>
+            <input type="range" id="cut" min="20" max="97" step="1">
+          </div>
+          <svg id="foil" role="img" aria-label="翼型剖面和表面壓力"></svg>
+          <p class="legend"><span class="key upper"></span>往外吸（低壓）　<span class="key lower"></span>往內推（高壓）</p>
+          <p id="foil-note" role="status"></p>
+          <details><summary>想一想</summary><p>把齒輪比從 25 倍改成 16 倍，攻角和壓力差怎麼變？攻角越大升力越大，為什麼超過十幾度反而變差？</p></details>
+        </div>
+        <div>
+          <div id="press-chart"></div>
+          <p class="legend" id="press-legend"><span class="key upper"></span>上表面　<span class="key lower"></span>下表面</p>
+          <div id="alpha-chart"></div>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h2-title">
+      <h2 id="h2-title">電解產氫</h2>
+      <p>把負載電阻換成電解槽，用同一台風機分解水。電壓要先超過起始電壓，才開始冒氣泡。</p>
+      <p id="h2-msg" role="status"></p>
+      <div class="two">
+        <div class="tubes">
+          <svg id="tubes" role="img" viewBox="0 0 240 250"></svg>
+          <div>
+            <div class="field">
+              <label for="minutes">收集時間 <output id="minutes-out"></output></label>
+              <input type="range" id="minutes" min="1" max="60" step="1">
+            </div>
+            <dl id="h2-data"></dl>
+          </div>
+        </div>
+        <div>
+          <p class="legend compare" hidden><span class="key now"></span>目前設計　<span class="key old"></span>記住的設計</p>
+          <div id="h2-chart"></div>
+        </div>
+      </div>
+      <fieldset class="pro cell" id="cell-set"><legend>電解槽</legend></fieldset>
+      <details><summary>想一想</summary><p>氫氣和氧氣的體積為什麼是 2 比 1？產氫最多的齒輪比，和電阻功率最大的齒輪比一樣嗎？</p></details>
+    </section>
+
     <section aria-labelledby="about-title">
       <h2 id="about-title">這個模擬怎麼算，哪裡可能不準</h2>
       <div class="about">
         <p><b>葉片：</b>把葉片切成 14 段，每段用翼型的升力和阻力，配合氣流減速一起解（葉片元素動量法）。翼型是 NACA 2412，形狀尺寸取自葉片壓模設計器。係數是電腦算的光滑翼型，手工葉片通常比較差，所以功率偏樂觀。</p>
         <p><b>發電機：</b>內阻 40 Ω、每 1000 轉約 2.7 V、摩擦 2.9 g·cm，都由大會規格表推算，還沒實測。齒輪效率 70% 是假設值。</p>
+        <p><b>壓力分布：</b>和升力、阻力用同一個電腦模型。只算到攻角 24 度，更大時氣流完全脫離，就不畫了。它是一刀剖面的結果，不是整台風機的立體流場。</p>
+        <p><b>產氫：</b>電解槽先假設起始電壓 2.0 V、內阻 10 Ω（石墨電極加硫酸鈉溶液），還沒實測。氣體體積以 25 °C、1 大氣壓計算，並假設電流全部用來分解水，實際收到的會少一些。</p>
         <p><b>風洞：</b>內部以 120×120 cm 計算。牆壁會讓氣流加速，風機也會讓風扇抽到的風變少，兩者都算進去，但 90 cm 葉輪占了截面的 44%，超出簡單公式可靠的範圍。風洞結果只適合比較設計，不能當作比賽成績預測。</p>
         <p><b>起動：</b>模擬從靜止開始加速，停在第一個扭力平衡的轉速。葉片失速附近的結果很敏感，設定差一點，功率可能差好幾倍；真的風機也會這樣，但發生的位置不一定相同。</p>
         <p><b>風向偏角：</b>只取正對葉輪的那一部分風速，是粗略估計。</p>

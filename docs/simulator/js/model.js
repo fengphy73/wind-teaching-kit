@@ -125,7 +125,7 @@ function solveElement({ r, chord, beta, R, hub, B, U, omega }) {
   const { a, cn, ct } = at(phi);
   const W = (U * (1 - a)) / Math.sin(phi);
   const q = 0.5 * RHO * W * W * chord * B;
-  return { dT: q * cn, dQ: q * ct * r };
+  return { dT: q * cn, dQ: q * ct * r, alpha: (phi - beta) / RAD, speed: W };
 }
 
 const LAMBDAS = [0.02];
@@ -152,7 +152,7 @@ export function rotorCurve(d, U) {
       T += e.dT * dr;
       Q += e.dQ * dr;
     }
-    return { lam, cq: Q / (q * R), ct: T / q };
+    return { lam, cq: Q / (q * R), ct: T / q, s: 1 };
   });
 }
 
@@ -191,7 +191,7 @@ export function confine(curve, eps, K) {
     const q = boostFor(p.ct);
     const slow = Math.sqrt(K / (K + Math.max(0, p.ct) * q * q * eps));
     const s = q * slow;
-    return { lam: p.lam * s, cq: p.cq * s * s, ct: p.ct * s * s, slow };
+    return { lam: p.lam * s, cq: p.cq * s * s, ct: p.ct * s * s, s };
   });
 }
 
@@ -218,7 +218,7 @@ function curvesFor(d) {
 
 function lookup(curve, lam) {
   const end = curve[curve.length - 1];
-  if (lam >= end.lam) return { cq: end.cq - 0.02 * (lam - end.lam), ct: end.ct };
+  if (lam >= end.lam) return { cq: end.cq - 0.02 * (lam - end.lam), ct: end.ct, s: end.s };
   if (lam <= curve[0].lam) return curve[0];
   let i = 0;
   while (lam > curve[i + 1].lam) i++;
@@ -226,6 +226,7 @@ function lookup(curve, lam) {
   return {
     cq: lerp(curve[i].cq, curve[i + 1].cq, t),
     ct: lerp(curve[i].ct, curve[i + 1].ct, t),
+    s: lerp(curve[i].s, curve[i + 1].s, t),
   };
 }
 
@@ -238,11 +239,20 @@ export function rotorAt(d, U, lam) {
   const t = Math.log(u / WIND_NODES[i]) / Math.log(WIND_NODES[i + 1] / WIND_NODES[i]);
   const a = lookup(all[i], lam);
   const b = lookup(all[i + 1], lam);
-  return { cq: lerp(a.cq, b.cq, t) * (d.fix / 100), ct: lerp(a.ct, b.ct, t) };
+  return { cq: lerp(a.cq, b.cq, t) * (d.fix / 100), ct: lerp(a.ct, b.ct, t), s: lerp(a.s, b.s, t) };
 }
 
+// 電解槽當負載：超過起始電壓才有電流，之後像一個電阻。數值是假設，待實測。
+export const CELL = { volt: 2, ohm: 10, eff: 100 };
+const FARADAY = 96485; // C/mol
+const MOLAR = 24.47; // 25 °C、1 大氣壓的氣體莫耳體積 L/mol
+const H2_HEAT = 285.8e3; // 氫氣燃燒熱 J/mol
+
 // 從靜止開始加速，停在第一個「葉片扭力＝發電機扭力」的轉速。
-export function solve(design) {
+// 給了 cell 就把負載電阻換成電解槽。
+export function solve(design, cell = null) {
+  const base = cell ? cell.volt : 0;
+  const ohm = cell ? cell.ohm : design.load ?? DEFAULTS.load;
   const d = { ...DEFAULTS, ...design };
   const R = d.diameter / 2;
   const area = Math.PI * R * R;
@@ -251,9 +261,10 @@ export function solve(design) {
   const tf = d.friction * GCM;
   const q = 0.5 * RHO * U * U * area;
   const windPower = 0.5 * RHO * area * d.wind ** 3;
+  const current = (emf) => Math.max(0, emf - base) / (ohm + d.coil);
   const net = (w) => {
     const drive = (rotorAt(d, U, (w * R) / U).cq * q * R * eff) / d.gear;
-    return drive - tf - (d.k * d.k * w * d.gear) / (d.load + d.coil);
+    return drive - tf - d.k * current(d.k * w * d.gear);
   };
 
   const step = (0.05 * U) / R;
@@ -280,7 +291,8 @@ export function solve(design) {
   const rotorTorque = c.cq * q * R;
   const genW = w * d.gear;
   const emf = d.k * genW;
-  const amp = emf / (d.load + d.coil);
+  const amp = current(emf);
+  const volt = cell ? emf - amp * d.coil : amp * ohm;
   const rotorPower = w > 0 ? rotorTorque * w : 0;
   const flow = {
     wind: windPower,
@@ -288,7 +300,7 @@ export function solve(design) {
     gearLoss: rotorPower * (1 - eff),
     friction: tf * genW,
     coil: amp * amp * d.coil,
-    load: amp * amp * d.load,
+    load: amp * volt,
   };
   return {
     starts,
@@ -302,7 +314,8 @@ export function solve(design) {
     startTorque: rotorAt(d, U, 0).cq * q * R,
     needTorque: (tf * d.gear) / eff,
     thrust: c.ct * q,
-    volt: amp * d.load,
+    emf,
+    volt,
     amp,
     power: flow.load,
     cp: rotorPower / windPower,
@@ -341,4 +354,29 @@ export function calibrate(design, rows) {
     if (e < least) { least = e; best = fix; }
   }
   return { fix: best, rms: Math.sqrt(least / rows.length), before: Math.sqrt(error(design.fix ?? 100) / rows.length) };
+}
+
+// 把負載換成電解槽，算產氫量。氫氣 2 個電子 1 個分子，氧氣體積是氫氣的一半。
+export function hydrogen(design, cell = CELL) {
+  const r = solve(design, cell);
+  const mol = ((r.amp * cell.eff) / 100) / (2 * FARADAY); // mol/s
+  return {
+    ...r,
+    rate: mol * 60 * MOLAR * 1000, // mL/min
+    chemical: mol * H2_HEAT, // W
+  };
+}
+
+// 目前轉速下，葉片某個半徑看到的相對風速、攻角和雷諾數。
+export function bladeSection(design, result, r) {
+  const d = { ...DEFAULTS, ...design };
+  const R = d.diameter / 2;
+  const U = d.wind * Math.cos(d.yaw * RAD);
+  const { chord, beta } = section(d, r);
+  const free = U * rotorAt(d, U, (result.omega * R) / U).s;
+  const omega = Math.max(result.omega, (0.02 * U) / R);
+  const e = solveElement({ r, chord, beta, R, hub: rootRadius(d), B: d.count, U: free, omega });
+  if (e.speed === undefined) return null;
+  const re = (e.speed * chord) / NU;
+  return { alpha: e.alpha, speed: e.speed, re, chord, ...liftDrag(e.alpha, re) };
 }
