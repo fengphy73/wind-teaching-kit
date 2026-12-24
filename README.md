@@ -4,7 +4,9 @@
 
 網站在 `docs/`。路徑都是相對的，要開 GitHub Pages 時，用 main 分支的 `/docs`。
 
-頁面由上到下：
+風機模擬實驗室在 `docs/simulator/`，見下面「風機模擬實驗室」。
+
+首頁由上到下：
 
 1. **整機規格**：三個設計器共用的數字（葉輪直徑、片數、齒輪比、發電機、整機重）。
 2. **待決定與待確認**：要老師拍板的事，加上下面接口表和檢核裡所有標黃的項目，自動集中成一張清單。
@@ -20,11 +22,24 @@
 ```bash
 npm test                 # 檢查資料檔，並實際連線每個網址
 npm run test:offline     # 同上，但不連網
+npm run test:simulator   # 只檢查風機模擬的計算
 npm run check-updates    # 看哪個設計器的 main 比卡片記的還新
 python3 -m http.server 8765 --directory docs
 ```
 
 然後打開 <http://127.0.0.1:8765/>。不要用檔案總管直接點 `index.html`，頁面要讀 `data/components.json`，需要網站伺服器。
+
+## 風機模擬實驗室
+
+`docs/simulator/` 是給學生操作的網頁，不需要安裝套件，也不收集資料，設定只存在自己的瀏覽器。
+
+- 基本模式有風速、片數、安裝角、齒輪比、負載電阻，加上戶外、風洞 A、風洞 B。進階模式再開放葉片外形、風向、齒輪效率、發電機參數和校正。
+- 計算都在 `js/model.js`，不碰畫面：葉片元素動量法 → 齒輪 → 直流發電機 → 電阻，從靜止開始找第一個扭力平衡的轉速。
+- 翼型係數在 `js/airfoil.js`，由 NeuralFoil 0.3.3 算出，不是量測值。
+- 風洞用封閉流道致動盤（Garrett & Cummins 2007）和等效風速（Bahaj 等人 2007），再加上固定壓力風扇的風速下降。阻塞比 44% 已超出這類公式可靠的範圍，結果只適合比較設計。
+- 發電機的內阻、電壓常數、摩擦由大會規格表推算，齒輪效率 70% 和風洞阻力係數 2 是假設。實測後改 `model.js` 的 `OFFICIAL_GENERATOR` 和 `DEFAULTS`。
+
+葉片站位抄自葉片壓模設計器 v1.8.0 的 `DEFAULT_STATIONS` 和 `EXPO_STATIONS`。那邊改了，`model.js` 的 `BLADES` 要跟著改。
 
 ## 更新一個設計器
 
@@ -121,6 +136,8 @@ python3 -m http.server 8765 --directory docs
 | `docs/css/site.css` | 版面 |
 | `docs/js/site.js` | 讀資料檔並畫出卡片、接口表、組裝圖、檢核 |
 | `docs/data/components.json` | 唯一的元件資料 |
+| `docs/simulator/` | 風機模擬實驗室：`js/model.js` 計算、`js/scene.js` 立體圖、`js/chart.js` 曲線圖、`js/app.js` 操作 |
 | `docs/assets/` | 各設計器預設畫面的縮圖 |
 | `scripts/validate.mjs` | `npm test` 執行的檢查，加 `--offline` 不連網 |
+| `scripts/test-simulator.mjs` | 檢查模擬的計算 |
 | `scripts/check-updates.mjs` | 比對各設計器 main 的最新 commit |

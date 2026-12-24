@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>風機模擬實驗室</title>
+  <meta name="claude:search" content="給高中物理課與風機比賽隊員操作的風力發電機模擬網頁。學生調整風速、葉片、齒輪比和負載電阻，立刻看到會轉的 3D 風機、轉速、電壓、功率、曲線圖與能量流向，並能輸入實測數據和預測比較。">
+  <meta name="description" content="調整風速、葉片、齒輪比和電阻，看整台風力發電機能發多少電。">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/sim.css">
+</head>
+<body>
+  <a class="skip" href="#controls">跳到設定</a>
+  <header>
+    <div class="wrap head">
+      <h1>風機模擬實驗室</h1>
+      <a id="home" href="../">教具總站</a>
+      <div class="seg" role="group" aria-label="模式">
+        <button type="button" id="mode-basic">基本</button>
+        <button type="button" id="mode-pro">進階</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="lab">
+      <section class="stage" aria-labelledby="stage-title">
+        <h2 id="stage-title" class="sr">風機與即時數據</h2>
+        <div class="scene">
+          <canvas id="scene" role="img" aria-label="風機立體圖"></canvas>
+          <p id="scene-note"></p>
+          <button type="button" id="view">正面看</button>
+        </div>
+        <p id="message" role="status"></p>
+        <div id="metrics"></div>
+        <div id="explain" hidden></div>
+      </section>
+
+      <section class="controls" id="controls" aria-labelledby="controls-title">
+        <h2 id="controls-title">設定</h2>
+        <div class="seg wide" role="group" aria-label="環境" id="envs"></div>
+        <div id="sliders"></div>
+        <p id="hidden-pro" hidden></p>
+        <div class="row">
+          <button type="button" class="main" id="keep">記住這組來比較</button>
+          <button type="button" id="reset">回到預設</button>
+        </div>
+        <p id="kept" hidden></p>
+      </section>
+    </div>
+
+    <section aria-labelledby="flow-title">
+      <h2 id="flow-title">能量流向</h2>
+      <p id="flow-lead"></p>
+      <div id="flow"></div>
+    </section>
+
+    <section aria-labelledby="charts-title">
+      <h2 id="charts-title">曲線圖</h2>
+      <p>圓點是目前的設定。其他設定不變，只改橫軸那一項。</p>
+      <p class="legend" id="legend" hidden><span class="key now"></span>目前設計　<span class="key old"></span>記住的設計</p>
+      <div class="charts" id="charts"></div>
+      <div class="row">
+        <button type="button" id="csv">下載結果 CSV</button>
+        <button type="button" id="copy">複製結果文字</button>
+        <span id="export-note" role="status"></span>
+      </div>
+    </section>
+
+    <section aria-labelledby="tasks-title">
+      <h2 id="tasks-title">學習任務</h2>
+      <div class="tasks">
+        <article>
+          <h3>找出功率最大的電阻</h3>
+          <p>選戶外或風洞 A，只動「負載電阻」，找出功率最大的位置，再按檢查。誤差 3% 以內就過關。</p>
+          <button type="button" id="t1">檢查</button>
+          <p class="answer" id="t1-out" role="status"></p>
+          <details><summary>想一想</summary><p>電阻太小，電流大，但電都變成發電機線圈的熱。電阻太大，電流太小。課本說負載等於內阻（約 40 Ω）時功率最大，這裡的答案一樣嗎？提示：換電阻時，轉速也跟著變了。</p></details>
+        </article>
+        <article>
+          <h3>低風速時，幾片葉片最好？</h3>
+          <p>風速固定 2 m/s，其他用你目前的設定。先猜，再讓模擬跑 3、4、5、6 片。</p>
+          <div class="seg wide" role="group" aria-label="你猜幾片" id="t2-pick"></div>
+          <p class="answer" id="t2-out" role="status"></p>
+          <details><summary>想一想</summary><p>把齒輪比改成 8 倍再猜一次，答案會變嗎？片數多，起步扭力大；片數少，能轉得比較快。齒輪比決定風機需要的是扭力還是轉速。</p></details>
+        </article>
+        <article>
+          <h3>為兩座風洞各設計一台</h3>
+          <p>風洞 A 用 2.5 m/s 算，目標 0.8 W。風洞 B 用 3.5 m/s、固定 30 Ω 算，目標 2.5 W。電壓都不能超過 10 V。</p>
+          <button type="button" id="t3">用目前設計挑戰</button>
+          <p class="answer" id="t3-out" role="status"></p>
+          <details><summary>想一想</summary><p>同一組齒輪能不能兩座風洞都拿高分？比賽時葉片和齒輪可以換，但支架不能換，你會怎麼選？</p></details>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="real-title">
+      <h2 id="real-title">實測比對</h2>
+      <p>把真的風機量到的風速、電阻、電壓填進來，看預測準不準。功率由電壓²÷電阻算出。</p>
+      <div class="real">
+        <div>
+          <table>
+            <thead><tr><th>風速 m/s</th><th>電阻 Ω</th><th>電壓 V</th><th>實測</th><th>預測</th><th><span class="sr">刪除</span></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          <div class="row">
+            <button type="button" id="add">加一筆</button>
+            <button type="button" id="demo">填入示範數據</button>
+            <button type="button" class="main" id="fit">用實測修正預測</button>
+          </div>
+          <p id="fit-out" role="status"></p>
+        </div>
+        <div>
+          <div class="seg" role="group" aria-label="橫軸" id="axis">
+            <button type="button" data-axis="wind">對風速</button>
+            <button type="button" data-axis="load">對電阻</button>
+          </div>
+          <div id="real-chart"></div>
+          <p id="real-note"></p>
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="about-title">
+      <h2 id="about-title">這個模擬怎麼算，哪裡可能不準</h2>
+      <div class="about">
+        <p><b>葉片：</b>把葉片切成 14 段，每段用翼型的升力和阻力，配合氣流減速一起解（葉片元素動量法）。翼型是 NACA 2412，形狀尺寸取自葉片壓模設計器。係數是電腦算的光滑翼型，手工葉片通常比較差，所以功率偏樂觀。</p>
+        <p><b>發電機：</b>內阻 40 Ω、每 1000 轉約 2.7 V、摩擦 2.9 g·cm，都由大會規格表推算，還沒實測。齒輪效率 70% 是假設值。</p>
+        <p><b>風洞：</b>內部以 120×120 cm 計算。牆壁會讓氣流加速，風機也會讓風扇抽到的風變少，兩者都算進去，但 90 cm 葉輪占了截面的 44%，超出簡單公式可靠的範圍。風洞結果只適合比較設計，不能當作比賽成績預測。</p>
+        <p><b>起動：</b>模擬從靜止開始加速，停在第一個扭力平衡的轉速。葉片失速附近的結果很敏感，設定差一點，功率可能差好幾倍；真的風機也會這樣，但發生的位置不一定相同。</p>
+        <p><b>風向偏角：</b>只取正對葉輪的那一部分風速，是粗略估計。</p>
+      </div>
+    </section>
+  </main>
+  <div id="strip" aria-hidden="true"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
