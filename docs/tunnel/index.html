@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>風洞裡的氣流</title>
+  <meta name="description" content="用 3D 氣流模擬看整台風機在風洞裡和空曠處有什麼不同，葉片為什麼會失速。">
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../css/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">跳到內容</a>
+  <header class="mast">
+    <div class="mast-inner">
+      <h1>風洞裡的氣流</h1>
+      <p class="lede">用電腦算出整台風機周圍的 3D 氣流。風洞的牆壁會讓風機比在空曠處更有力，葉片轉太慢則會失速。</p>
+      <nav class="toc" aria-label="頁面連結">
+        <a href="../">教具總站</a>
+        <a href="../simulator/">風機模擬實驗室</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="article">
+    <p class="status"><b>這是模擬，還沒有實測。</b>設計之間的比較可以參考，數字不能當成實際成績。</p>
+
+    <section aria-labelledby="wall">
+      <h2 id="wall">牆壁讓風機更有力</h2>
+      <p>風碰到風機會想往旁邊繞開。風洞有牆壁擋著，空氣繞不出去，只好加速通過葉輪和旁邊的空隙。葉輪外圈的平均風速從 3.0 升到約 3.8 m/s。</p>
+      <figure>
+        <img src="speed.jpg" width="1430" height="1430" alt="上圖是風洞內、下圖是空曠環境的側面風速。風洞內葉尖上方的風速明顯較快。">
+        <figcaption>從側面切開看風速，風從左邊來。越黃越快，越紫越慢。塔架和尾翼後面有一大片慢速氣流。</figcaption>
+      </figure>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>葉輪轉速</th><th>風洞內扭力</th><th>空曠扭力</th><th>相差</th></tr></thead>
+          <tbody>
+            <tr><td>223 rpm</td><td>165 mN·m</td><td>126 mN·m</td><td>1.3 倍</td></tr>
+            <tr><td>312 rpm</td><td>164 mN·m</td><td>68 mN·m</td><td>2.4 倍</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>條件是 5 片葉片、直徑 90 cm、風速 3 m/s。計算時假設風機前方的風速不變；真的風扇可能因為風機擋風而吹得比較慢，差距就會變小。</p>
+    </section>
+
+    <section aria-labelledby="stall">
+      <h2 id="stall">轉太慢，葉片會失速</h2>
+      <p>葉片轉得夠快時，氣流貼著葉面走。轉太慢時，風從太斜的角度吹來，氣流離開葉片背面，形成大漩渦，扭力變小。</p>
+      <figure>
+        <img src="stall.jpg" width="1820" height="784" alt="左圖每分鐘 312 轉，氣流貼著葉片。右圖每分鐘 114 轉，葉片背面有大漩渦。">
+        <figcaption>切開離中心 30 cm 的葉片。左邊 312 rpm 正常運轉，右邊 114 rpm 失速。</figcaption>
+      </figure>
+      <p>風速 3 m/s、齒輪比 25 倍時，葉片在 114 rpm 只有 107 mN·m 的扭力，齒輪和發電機約需要 114 mN·m，所以加速不上去。在<a href="../simulator/">風機模擬實驗室</a>把齒輪比設成 25 倍，也會看到「卡在低轉速」。</p>
+    </section>
+
+    <section aria-labelledby="press">
+      <h2 id="press">力量主要來自葉片背面的吸力</h2>
+      <p>最大的吸力在背風面靠近葉尖的地方，超過 40 Pa。葉根的壓力差很小，貢獻也小。</p>
+      <figure>
+        <img src="pressure.jpg" width="1820" height="924" alt="迎風面壓力變化小，背風面外側是深藍色，代表很強的吸力。">
+        <figcaption>紅色是往內推的壓力，藍色是往外吸的吸力。</figcaption>
+      </figure>
+      <figure class="narrow">
+        <img src="tower.jpg" width="1000" height="1000" alt="塔架迎風面是紅色，兩側和背面是藍色。">
+        <figcaption>塔架正面被風推，兩側和背面被吸，所以風也會推塔架。</figcaption>
+      </figure>
+    </section>
+
+    <section aria-labelledby="safe">
+      <h2 id="safe">安全：要壓約 2 kg 沙袋</h2>
+      <p class="status warn">這次算出風洞裡的推力比支架設計器假設的大。4 m/s 不壓沙袋時，現有葉片的防傾倒安全係數只剩約 1.1，幾乎沒有餘裕，而且還沒算風吹塔架的力。測試前請先壓約 2 kg 沙袋，人不要站在葉輪平面上。</p>
+    </section>
+
+    <section aria-labelledby="think">
+      <h2 id="think">想一想</h2>
+      <ol>
+        <li>同一台風機在風洞和操場，哪裡發電比較多？為什麼？</li>
+        <li>葉輪改小，牆壁的影響會變大還是變小？</li>
+        <li>失速時，可以改哪些設定讓葉片轉快？到模擬實驗室試試看。</li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="limit">
+      <h2 id="limit">怎麼算的，哪裡可能不準</h2>
+      <p>用 OpenFOAM 算 181 萬個小格子。把葉片表面的格子再加細，扭力只差 0.7%。計算假設葉片表面的氣流全是紊流，也只算平均狀態，所以失速時誤差較大。齒輪架和發電機用方塊代替。風洞大小用 120×120 cm，轉盤高取 5 cm。</p>
+    </section>
+  </main>
+</body>
+</html>

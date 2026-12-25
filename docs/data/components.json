@@ -1,11 +1,11 @@
 {
   "site": {
     "title": "風力發電教具總站",
-    "version": "1.3",
+    "version": "1.4",
     "repo": "https://github.com/fengphy73/wind-teaching-kit",
     "audience": "老師與學生",
     "lede": "葉片、齒輪、支架三個設計器都從這裡進去。這一頁把整機規格、要兩邊對得上的尺寸、組裝順序和比賽檢核放在一起；各設計器仍在自己的倉庫裡改。",
-    "readAt": "2026-12-14",
+    "readAt": "2026-12-25",
     "spec": [
       {"label": "機型", "value": "上風式水平軸風機，尾翼對風", "source": "風力發電機技術摘要（2026-12-12）第 0 章"},
       {"label": "葉輪直徑", "value": "900 mm（葉根 R35、葉尖 R450，葉片長 415 mm）", "source": "blade-mold-designer README「葉尖半徑 R450」；wind-stand-designer src/calc.mjs HUB_R = 35、DEFAULTS.blade = 415"},
@@ -17,7 +17,7 @@
     ],
     "decisions": [
       {"title": "比賽用幾片葉片", "detail": "3～6 片都做得出來，預設 5 片。片數會改連接棒（3–5 片共用、6 片另一支）和輪轂。", "source": "blade-mold-designer README 一體連接棒段"},
-      {"title": "齒輪比用 25 倍還是 30 倍", "detail": "兩套都能裝，30 倍主軸再高 5 mm。還沒有兩種的實測比較；高倍率在 2～3 m/s 可能較難起動。", "source": "技術摘要第 9.1 節與第 9.3 節第 6 點"},
+      {"title": "齒輪比用 25 倍還是 30 倍", "detail": "兩套都能裝，30 倍主軸再高 5 mm。還沒有兩種的實測比較；高倍率在 2～3 m/s 可能較難起動。模擬結果（未實測）：現有 5 片葉片配 25 倍，在 3 m/s、30 Ω 時會卡在低轉速，16～20 倍較好。", "source": "技術摘要第 9.1 節與第 9.3 節第 6 點；風機模擬實驗室；風洞裡的氣流"},
       {"title": "發電機上的 20 齒小齒輪怎麼固定", "detail": "發電機軸只有 Ø2 mm。齒輪設計室預設是圓孔 Ø5、快速起點是六角 6.34，都不是 2 mm。", "source": "技術摘要第 4.1 節；wind-gear-studio src/geometry.mjs DEFAULTS"}
     ]
   },
@@ -67,12 +67,12 @@
         {
           "id": "hub-design",
           "pair": "葉片連接棒 ↔ 輪轂",
-          "dimension": "用哪一顆輪轂",
-          "mustMatch": "兩個設計器各有一顆輪轂，整機只會裝一顆。支架用輪轂長度決定轉動面的位置。",
-          "status": "mismatch",
-          "left": {"part": "葉片設計器的一體輪轂", "value": "預設 5 片，總長 52 mm，每片 2 顆 M3。", "source": "blade-mold-designer js/hub-onepiece.js；index.html #hubExtension"},
-          "right": {"designerId": "wind-stand", "part": "支架設計器的加長輪轂 STL", "value": "3 片，圓盤 Ø70、厚 8，全長 75 mm，每片 2 孔 Ø4.2。轉動面算在齒輪底板前緣前 75 mm。", "source": "wind-stand-designer src/calc.mjs HUB_R、HUB_LEN、ROTOR_AHEAD；src/make.mjs buildPrinted"},
-          "note": "要決定用哪一顆。若用葉片設計器的一體輪轂，支架的 HUB_LEN 與轉動面位置要跟著改，也不必再印支架那顆。"
+          "dimension": "葉片離齒輪前框多遠",
+          "mustMatch": "輪轂長度和主軸伸出量決定葉片的前後位置，太近葉根會碰到齒輪前框。",
+          "status": "unconfirmed",
+          "left": {"part": "葉片設計器的一體輪轂", "value": "預設總長 52 mm（加長量 27）。加長量可調。", "source": "blade-mold-designer js/hub-onepiece.js；index.html #hubExtension"},
+          "right": {"designerId": "wind-stand", "part": "支架設計器", "value": "改用一體輪轂計算。葉片要再往前 25 mm：主軸 100 改 125 mm，或輪轂加長量 27 改 52，擇一。", "source": "wind-stand-designer README v1.2.14；src/calc.mjs ROTOR_SHIFT、HUB_EXT"},
+          "note": "兩邊已統一用一體輪轂。還要選一種往前 25 mm 的做法，並量齒輪組前框離 D1 前緣的距離（程式暫用 0 mm）。"
         },
         {
           "id": "shaft-hex",
@@ -81,7 +81,7 @@
           "mustMatch": "同一支六角棒要同時插進輪轂和第一級大齒輪。",
           "status": "mismatch",
           "left": {"part": "葉片輪轂與齒輪設計室", "value": "六角對邊 6.34 mm（對角 7.32 mm），兩邊算法相同：孔＝對邊＋孔尺寸補償。", "source": "blade-mold-designer README 輪轂段；wind-gear-studio src/geometry.mjs DEFAULTS.hexSize"},
-          "right": {"designerId": "wind-stand", "part": "支架的加長輪轂", "value": "六角對角 7 mm（換算對邊約 6.06 mm）。README 寫先抓 7 mm，要照實際主軸量過再印。", "source": "wind-stand-designer src/calc.mjs DEFAULTS.shaftD、HEX_CORNER；src/make.mjs buildPrinted"},
+          "right": {"designerId": "wind-stand", "part": "支架的六角主軸", "value": "對角 7 mm（換算對邊約 6.06 mm），要照實際主軸量過。", "source": "wind-stand-designer src/calc.mjs DEFAULTS.shaftD、HEX_CORNER"},
           "note": "對角 7.32 和 7 差 0.32 mm。請用游標卡尺量實際六角棒的對邊，三個設計器都改成同一個數。"
         }
       ],
@@ -151,10 +151,10 @@
       "id": "wind-stand",
       "order": 30,
       "name": "底座支架設計器",
-      "purpose": "依 KidWind 2026 方案 D 排出雷切方管塔、底板、轉盤夾板、齒輪底板與尾桿，下載雷切 SVG 與加長輪轂 STL，並算重量和防傾倒安全係數。",
-      "version": "1.2.13",
-      "versionSource": "package.json 的 version，以及 src/calc.mjs 的 VERSION，都是 1.2.13。頁首顯示 v1.2.13。",
-      "commit": "87c6dffc3b32b21823a592716938ecaf139293a7",
+      "purpose": "依 KidWind 2026 方案 D 排出雷切方管塔、底板、轉盤夾板、齒輪底板與尾桿，下載雷切 SVG，並算重量和防傾倒安全係數。",
+      "version": "1.2.14",
+      "versionSource": "package.json 的 version，以及 src/calc.mjs 的 VERSION，都是 1.2.14。頁首顯示 v1.2.14。",
+      "commit": "6a8110d995cca9c59e2cb9d8a7f56fc935ed64e6",
       "outputs": [
         {"type": "雷切 SVG", "detail": "7 mm 板 900×450、5 mm 板 600×450 各一張；紅線切割、藍線雕刻"},
         {"type": "STL", "detail": "加長輪轂"}
@@ -169,8 +169,8 @@
       ],
       "computed": [
         {"label": "整機重", "value": "1618 g", "source": "compute().totalMass"},
-        {"label": "4 m/s 安全係數", "value": "1.41（加 1 kg 沙袋 2.28）", "source": "compute().sf[4].SF0、SF1"},
-        {"label": "葉尖到偏航軸", "value": "481.0 mm（上限 500）", "source": "compute().env.tipR"},
+        {"label": "4 m/s 安全係數", "value": "1.41（加 1 kg 沙袋 2.28），推力係數假設 0.8", "source": "compute().sf[4].SF0、SF1"},
+        {"label": "葉尖到偏航軸", "value": "481.6 mm（上限 500）", "source": "compute().env.tipR"},
         {"label": "最高點", "value": "957 mm（上限 1000）", "source": "compute().env.topZ"}
       ],
       "links": {
@@ -178,7 +178,7 @@
         "github": "https://github.com/fengphy73/wind-stand-designer"
       },
       "thumbnail": "assets/thumb-stand.png",
-      "thumbnailAlt": "底座支架設計器 v1.2.13 的預設畫面：葉尖 481.0、尾翼 470、最高點 957 mm、4 m/s 安全係數 1.41",
+      "thumbnailAlt": "底座支架設計器 v1.2.14 的預設畫面",
       "assemblyNodes": [
         {"id": "platform", "label": "齒輪平台", "order": 50, "detail": "D1 齒輪底板，長 270 mm", "status": "unconfirmed"},
         {"id": "turntable", "label": "轉盤", "order": 60, "detail": "3 寸，夾在 C1、C2", "status": "match"},
@@ -203,7 +203,7 @@
           "id": "envelope",
           "title": "Ø100 cm × 高 100 cm 圓柱包絡",
           "status": "pass",
-          "detail": "葉尖離偏航軸 481.0 mm（餘裕 19.0 mm），尾翼最遠 470 mm，底板對角 311 mm，最高點 957 mm（餘裕 43 mm）。以轉盤頂面為準。",
+          "detail": "葉尖離偏航軸 481.6 mm（餘裕 18.4 mm），尾翼最遠 470 mm，底板對角 311 mm，最高點 957 mm（餘裕 43 mm）。以轉盤頂面為準。",
           "source": "src/calc.mjs CYL_R、CYL_H；compute().env"
         },
         {
@@ -224,8 +224,8 @@
           "id": "tipping",
           "title": "4 m/s 不被吹倒",
           "status": "warn",
-          "detail": "正面推力約 4.9 N，不加沙袋安全係數 1.41；5 m/s 時 0.90，會倒。比賽只能用沙袋或重物壓，沙袋重量還沒定。",
-          "source": "compute().sf、F4；技術摘要第 9.1 節"
+          "detail": "設計器用推力係數 0.8，算出不加沙袋的安全係數是 1.41。風洞 3D 氣流模擬算出現有葉片的推力係數約 1.06，換算後只剩約 1.1，還沒算風吹塔架的力。請準備約 2 kg 沙袋。都還沒實測。",
+          "source": "compute().sf、CT；風洞裡的氣流"
         },
         {
           "id": "official-generator",

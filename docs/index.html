@@ -16,7 +16,7 @@
       <h1 id="site-title">風力發電教具總站</h1>
       <p class="lede" id="lede">葉片、齒輪、支架三個設計器都從這裡進去。</p>
       <nav class="toc" aria-label="頁面章節">
-        <a href="simulator/">風機模擬實驗室</a>
+        <a href="#learn">上課用</a>
         <a href="#spec">整機規格</a>
         <a href="#todo">待決定與待確認</a>
         <a href="#designers">設計器</a>
@@ -27,12 +27,27 @@
     </div>
   </header>
   <main id="main">
-    <section class="sim-entry" aria-labelledby="sim-title">
+    <section id="learn" aria-labelledby="learn-title">
+      <div class="section-head"><h2 id="learn-title">上課用</h2></div>
+    <div class="sim-entry">
       <img src="assets/thumb-simulator.png" alt="風機模擬實驗室的畫面：立體風機、即時數據和設定滑桿">
       <div>
-        <h2 id="sim-title">風機模擬實驗室</h2>
+        <h3>風機模擬實驗室</h3>
         <p>調整風速、葉片、齒輪比和電阻，馬上看到整台風機能發多少電。也能看翼型壓力和電解產氫。有學習任務，也能輸入實測數據和預測比較。電腦、平板、手機都能用。</p>
         <a class="btn primary" href="simulator/">開始模擬</a>
+      </div>
+    </div>
+      <div class="learn-more">
+        <article>
+          <h3>課堂學習單</h3>
+          <p>配合模擬實驗室的三個任務，邊操作邊記錄。A4 共 4 頁，約一節課。</p>
+          <a class="btn ghost" href="files/worksheet-student.pdf">開啟學習單 PDF</a>
+        </article>
+        <article>
+          <h3>風洞裡的氣流</h3>
+          <p>用 3D 模擬圖看風洞牆壁的影響、葉片失速和壓力分布。</p>
+          <a class="btn ghost" href="tunnel/">看氣流圖</a>
+        </article>
       </div>
     </section>
     <p class="status" id="status" role="status">正在讀取設計器資料…</p>
