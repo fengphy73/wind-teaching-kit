@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import {
-  BLADES, DEFAULTS, OFFICIAL_GENERATOR, calibrate, confinedDisc, cpCurve, solve,
+  BLADES, CELL, DEFAULTS, OFFICIAL_GENERATOR, bladeSection, calibrate, confinedDisc, cpCurve, hydrogen, solve,
 } from '../docs/simulator/js/model.js';
+import { liftDrag } from '../docs/simulator/js/airfoil.js';
+import { pressure } from '../docs/simulator/js/pressure.js';
 
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol * Math.abs(b) + 1e-12, `${what}：${a} 應接近 ${b}`);
 const BETZ = 16 / 27;
@@ -55,5 +57,34 @@ assert.ok(!task({ ...DEFAULTS, env: 'B', wind: 3.5 }, 2.5));
 // 用已知修正值產生的數據，校正要找回同一個值。
 const rows = [2, 3, 4, 5].map((wind) => ({ wind, load: 50, volt: solve({ gear: 16, fix: 70, wind, load: 50 }).volt }));
 assert.equal(calibrate({ gear: 16 }, rows).fix, 70);
+
+// 第一版上線的數字不能因為改版而變（學習單照這些數字寫）。
+near(solve({}).power, 0.36332, 1e-3, '預設設計功率');
+near(solve({ gear: 20 }).power, 1.134, 2e-3, '20 倍功率');
+
+// 上下表面壓力差積分起來，要接近升力係數。
+for (const re of [25e3, 5e4, 1e5]) {
+  for (const alpha of [2, 6, 10]) {
+    const { upper, lower } = pressure(alpha, re);
+    const gap = upper.map((p, i) => ({ x: p.x, y: lower[i].cp - p.cp }));
+    let sum = gap[0].x * gap[0].y;
+    for (let i = 1; i < gap.length; i++) sum += ((gap[i].x - gap[i - 1].x) * (gap[i].y + gap[i - 1].y)) / 2;
+    const { cl } = liftDrag(alpha, re);
+    assert.ok(Math.abs(sum - cl) < 0.12, `攻角 ${alpha}、雷諾數 ${re}：壓力積分 ${sum}，升力係數 ${cl}`);
+  }
+}
+assert.equal(pressure(40, 5e4), null);
+
+// 齒輪比降低、轉得快以後，攻角要變小。
+const angle = (gear, env = 'open') => bladeSection({ gear, env }, solve({ gear, env }), 0.3).alpha;
+assert.ok(angle(25) > angle(16) && angle(25, 'A') > angle(16, 'A'));
+
+// 產氫：能量守恆、法拉第定律（1 A 一分鐘約 7.6 mL），電壓不夠時不產氫。
+const h = hydrogen({ gear: 16 });
+near(h.flow.gearLoss + h.flow.friction + h.flow.coil + h.flow.load, h.flow.rotor, 1e-5, '電解槽能量');
+near(h.volt, CELL.volt + h.amp * CELL.ohm, 1e-9, '電解槽電壓');
+near(h.rate / h.amp, 7.61, 2e-3, '每安培產氫');
+assert.ok(h.chemical < h.power);
+assert.equal(hydrogen({ gear: 3, wind: 1.5 }).rate, 0);
 
 console.log('風機模擬檢查通過');

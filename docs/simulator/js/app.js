@@ -1,7 +1,9 @@
 import {
-  BLADES, DEFAULTS, ENVS, OFFICIAL_GENERATOR, TUNNEL_SIDE, blockage, calibrate, cpCurve, solve, sweep,
+  BLADES, CELL, DEFAULTS, ENVS, OFFICIAL_GENERATOR, TUNNEL_SIDE, bladeSection, blockage, calibrate, cpCurve, hydrogen,
+  rootRadius, solve, sweep, RHO,
 } from './model.js';
 import { makeChart } from './chart.js';
+import { outline, pressure } from './pressure.js';
 import { makeScene } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
@@ -67,13 +69,14 @@ const METRICS = [
 
 let state = {
   mode: 'basic', design: { ...DEFAULTS }, kept: null, best: { A: 0, B: 0 }, rows: [], axis: 'wind', demo: false,
+  cut: 70, minutes: 10, cell: { ...CELL },
 };
 let openMetric = null;
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORE));
   if (saved?.design && ENVS[saved.design.env] && BLADES[saved.design.blade]) {
-    state = { ...state, ...saved, design: { ...DEFAULTS, ...saved.design } };
+    state = { ...state, ...saved, design: { ...DEFAULTS, ...saved.design }, cell: { ...CELL, ...saved.cell } };
   }
 } catch { /* 沒有存檔或瀏覽器不給存，就從預設開始 */ }
 
@@ -338,7 +341,7 @@ function buildCharts() {
 }
 
 function renderCharts(d, r) {
-  $('legend').hidden = !state.kept;
+  for (const n of document.querySelectorAll('.compare')) n.hidden = !state.kept;
   for (const c of CHARTS) {
     c.host.hidden = c.pro && state.mode !== 'pro';
     if (c.host.hidden) continue;
@@ -514,10 +517,209 @@ function setupReal() {
   renderRows();
 }
 
+// ── 翼型壓力 ──
+let setPress;
+let setAlpha;
+
+function setupPressure() {
+  const add = (id, title) => makeChart($(id), { title });
+  setPress = add('press-chart', '表面壓力（和周圍空氣相比）');
+  setAlpha = add('alpha-chart', '攻角沿著葉片的變化');
+  $('cut').addEventListener('input', () => { state.cut = +$('cut').value; update(); });
+}
+
+function svgEl(tag, attrs, text) {
+  const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function arrow(from, to, color) {
+  const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
+  const len = Math.hypot(dx, dy);
+  if (len < 2) return [];
+  const h = Math.min(7, len * 0.6);
+  const [ux, uy] = [dx / len, dy / len];
+  const back = [to[0] - ux * h, to[1] - uy * h];
+  const w = h * 0.5;
+  return [
+    svgEl('line', { x1: from[0], y1: from[1], x2: back[0], y2: back[1], stroke: color, 'stroke-width': 2 }),
+    svgEl('path', { d: `M${to[0]} ${to[1]}L${back[0] - uy * w} ${back[1] + ux * w}L${back[0] + uy * w} ${back[1] - ux * w}Z`, fill: color }),
+  ];
+}
+
+function drawFoil(cut, cp) {
+  const svg = $('foil');
+  const W = svg.clientWidth;
+  const H = svg.clientHeight;
+  if (!W) return;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.replaceChildren();
+  // 相對風水平由左往右吹，翼型依攻角抬頭。
+  const size = Math.min(W * 0.56, 330);
+  const a = (cut.alpha * Math.PI) / 180;
+  const place = ([x, y]) => {
+    const [px, py] = [(x - 0.4) * size, y * size];
+    return [W * 0.54 + px * Math.cos(a) + py * Math.sin(a), H * 0.56 + px * Math.sin(a) - py * Math.cos(a)];
+  };
+  const xs = Array.from({ length: 41 }, (_, i) => (1 - Math.cos((Math.PI * i) / 40)) / 2);
+  const ring = [...xs.map((x) => outline(x).upper), ...xs.reverse().map((x) => outline(x).lower)].map(place);
+  svg.append(svgEl('path', { d: `M${ring.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L')}Z`, fill: '#e6cfa5', stroke: '#8a6a35' }));
+
+  if (cp) {
+    const peak = Math.max(1, ...cp.upper.map((p) => Math.abs(p.cp)), ...cp.lower.map((p) => Math.abs(p.cp)));
+    const scale = Math.min(32, 78 / peak);
+    for (const side of ['upper', 'lower']) {
+      for (const { x, cp: c } of cp[side]) {
+        const p = place(outline(x)[side]);
+        const [b, e] = [place(outline(Math.max(0, x - 0.01))[side]), place(outline(Math.min(1, x + 0.01))[side])];
+        const t = [e[0] - b[0], e[1] - b[1]];
+        const l = Math.hypot(...t) || 1;
+        const flip = side === 'upper' ? 1 : -1;
+        const n = [(t[1] / l) * flip, (-t[0] / l) * flip];
+        const tip = [p[0] + n[0] * Math.abs(c) * scale, p[1] + n[1] * Math.abs(c) * scale];
+        svg.append(...(c < 0 ? arrow(p, tip, 'var(--upper)') : arrow(tip, p, 'var(--lower)')));
+      }
+    }
+  }
+  for (const y of [0.42, 0.56, 0.7]) svg.append(...arrow([8, H * y], [8 + W * 0.11, H * y], '#4a5665'));
+  svg.append(svgEl('text', { x: 8, y: H * 0.42 - 12 }, '相對風'));
+}
+
+function renderPressure(d, r) {
+  const R = d.diameter / 2;
+  const root = rootRadius(d);
+  const radius = Math.max(root * 1.1, (R * state.cut) / 100);
+  $('cut').value = state.cut;
+  $('cut-out').textContent = `離中心 ${fix(radius * 100, 1)} cm`;
+
+  const spots = Array.from({ length: 25 }, (_, i) => root * 1.1 + (R * 0.97 - root * 1.1) * (i / 24));
+  const angles = spots.map((s) => ({ x: s * 100, y: bladeSection(d, r, s)?.alpha ?? 0 }));
+  const cut = bladeSection(d, r, radius);
+  setAlpha({
+    xLabel: '離中心 cm', yLabel: '攻角 °', format: (v) => fix(v, 1), signed: true,
+    series: [{ name: '攻角', color: 'now', points: angles }],
+    mark: cut && { x: radius * 100, y: cut.alpha },
+  });
+  if (!cut) {
+    $('foil').replaceChildren();
+    $('press-chart').hidden = $('press-legend').hidden = true;
+    $('foil-note').textContent = '這個位置算不出穩定的氣流，換個位置或設定再看。';
+    return;
+  }
+  const cp = pressure(cut.alpha, cut.re);
+  drawFoil(cut, cp);
+  $('press-chart').hidden = $('press-legend').hidden = !cp;
+  const facts = `相對風速 ${fix(cut.speed, 1)} m/s，攻角 ${fix(cut.alpha, 1)}°，升力係數 ${fix(cut.cl, 2)}，阻力係數 ${fix(cut.cd, 3)}。`;
+  let warning = '';
+  if (!cp) warning = '攻角超出能計算的範圍，氣流已經完全脫離葉面，所以不畫壓力。降低齒輪比讓葉片轉快，或往葉尖切，再看看。';
+  else if (cut.alpha > 12) warning = '攻角偏大，上表面的氣流開始脫離，葉片正在失速。';
+  $('foil-note').textContent = facts + warning;
+  if (cp) {
+    const q = 0.5 * RHO * cut.speed ** 2;
+    const line = (side) => cp[side].map((p) => ({ x: p.x * 100, y: p.cp * q }));
+    setPress({
+      xLabel: '從前緣算起，弦長的 %', yLabel: '帕 Pa', format: (v) => fix(v, 1), signed: true,
+      series: [
+        { name: '上表面', color: 'upper', points: line('upper') },
+        { name: '下表面', color: 'lower', points: line('lower') },
+      ],
+    });
+  }
+}
+
+// ── 電解產氫 ──
+const CELL_FIELDS = [
+  { key: 'volt', name: '起始電壓', unit: 'V', min: 1.5, max: 3, step: 0.1, digits: 1 },
+  { key: 'ohm', name: '電解槽內阻', unit: 'Ω', min: 1, max: 100, step: 1, digits: 0 },
+  { key: 'eff', name: '電流效率', unit: '%', min: 50, max: 100, step: 1, digits: 0 },
+];
+let setHydrogen;
+
+function setupHydrogen() {
+  setHydrogen = makeChart($('h2-chart'), { title: '產氫速率和風速' });
+  $('minutes').addEventListener('input', () => { state.minutes = +$('minutes').value; update(); });
+  for (const f of CELL_FIELDS) {
+    const field = document.createElement('div');
+    field.className = 'field';
+    const label = document.createElement('label');
+    label.htmlFor = `c-${f.key}`;
+    const out = document.createElement('output');
+    out.id = `c-${f.key}-out`;
+    label.append(f.name, out);
+    const input = document.createElement('input');
+    Object.assign(input, { type: 'range', id: `c-${f.key}`, min: f.min, max: f.max, step: f.step });
+    input.addEventListener('input', () => { state.cell[f.key] = +input.value; update(); });
+    field.append(label, input);
+    $('cell-set').append(field);
+  }
+}
+
+function drawTubes(h2, o2) {
+  const svg = $('tubes');
+  const full = Math.max(10, Math.ceil(h2 / 10) * 10);
+  svg.replaceChildren();
+  for (const [x, name, ml] of [[30, '氫氣', h2], [140, '氧氣', o2]]) {
+    const gas = 180 * (ml / full);
+    svg.append(
+      svgEl('path', { d: `M${x} 215V37a35 17 0 0 1 70 0V215Z`, fill: '#a9d3e2' }),
+      svgEl('path', { d: `M${x} ${20 + 17 + gas * 0.98}V37a35 17 0 0 1 70 0V${20 + 17 + gas * 0.98}Z`, fill: ml > 0 ? '#fff6d8' : '#a9d3e2' }),
+      svgEl('path', { d: `M${x} 215V37a35 17 0 0 1 70 0V215`, fill: 'none', stroke: '#2b5563', 'stroke-width': 2.5 }),
+      svgEl('text', { x: x + 35, y: 240, 'text-anchor': 'middle' }, `${name} ${fix(ml, ml < 10 ? 1 : 0)} mL`),
+    );
+  }
+  svg.setAttribute('aria-label', `氫氣 ${fix(h2, 1)} 毫升，氧氣 ${fix(o2, 1)} 毫升`);
+}
+
+function renderHydrogen(d) {
+  const h = hydrogen(d, state.cell);
+  const total = h.rate * state.minutes;
+  for (const f of CELL_FIELDS) {
+    $(`c-${f.key}`).value = state.cell[f.key];
+    $(`c-${f.key}-out`).textContent = `${fix(state.cell[f.key], f.digits)} ${f.unit}`;
+  }
+  $('minutes').value = state.minutes;
+  $('minutes-out').textContent = `${state.minutes} 分鐘`;
+  const need = fix(state.cell.volt, 1);
+  const msg = $('h2-msg');
+  msg.className = h.rate > 0 ? '' : 'warn';
+  if (!h.starts) msg.textContent = '風機起動不了，沒有電可以分解水。';
+  else if (h.rate <= 0) msg.textContent = `發電機只有 ${fix(h.emf, 1)} V，不到起始電壓 ${need} V，水不會分解。試試提高齒輪比或風速。`;
+  else msg.textContent = `每分鐘約產生 ${fix(h.rate, 2)} mL 氫氣。收滿 10 mL 要 ${fix(10 / h.rate, 0)} 分鐘。`;
+  drawTubes(total, total / 2);
+  $('h2-data').replaceChildren(...[
+    ['葉輪轉速', `${fix(h.rpm, 0)} rpm`],
+    ['電解槽電壓', h.rate > 0 ? `${fix(h.volt, 2)} V` : '未導通'],
+    ['電流', `${fix(h.amp * 1000, 0)} mA`],
+    ['電解槽用掉的電', watt(h.power)],
+    ['存進氫氣的能量', watt(h.chemical)],
+  ].map(([a, b]) => {
+    const row = document.createElement('div');
+    const dt = document.createElement('dt');
+    dt.textContent = a;
+    const dd = document.createElement('dd');
+    dd.textContent = b;
+    row.append(dt, dd);
+    return row;
+  }));
+  const [lo, hi] = ENVS[d.env].wind;
+  const curve = (design) => Array.from({ length: 41 }, (_, i) => {
+    const wind = lo + ((hi - lo) * i) / 40;
+    return { x: wind, y: hydrogen({ ...design, wind }, state.cell).rate };
+  });
+  const series = [{ name: '目前', color: 'now', points: curve(d) }];
+  if (state.kept) series.push({ name: '記住的', color: 'old', points: curve(state.kept) });
+  setHydrogen({
+    xLabel: '風速 m/s', yLabel: 'mL/分', format: (v) => fix(v, 2), series, mark: { x: d.wind, y: h.rate },
+  });
+}
+
 // ── 匯出 ──
 function report() {
   const d = state.design;
   const r = solve(d);
+  const h = hydrogen(d, state.cell);
   return [
     ['環境', ENVS[d.env].label, ''],
     ['葉片', BLADES[d.blade].label, ''],
@@ -531,6 +733,9 @@ function report() {
     ['電流', fix(r.amp * 1000, 1), 'mA'],
     ['發電功率', fix(r.power, 4), 'W'],
     ['總效率', fix(r.total * 100, 2), '%'],
+    ...CELL_FIELDS.map((f) => [`電解槽 ${f.name}`, fix(state.cell[f.key], f.digits), f.unit]),
+    ['改接電解槽的電流', fix(h.amp * 1000, 1), 'mA'],
+    ['產氫速率', fix(h.rate, 3), 'mL/分'],
   ];
 }
 
@@ -585,6 +790,8 @@ function update() {
     renderFlow(r);
     renderCharts(d, r);
     renderReal();
+    renderPressure(d, r);
+    renderHydrogen(d);
   });
 }
 
@@ -592,6 +799,9 @@ buildControls();
 buildCharts();
 setupTasks();
 setupReal();
+setupPressure();
+setupHydrogen();
+new ResizeObserver(() => renderPressure(state.design, solve(state.design))).observe($('foil'));
 setupExport();
 setScene = makeScene($('scene'), $('view'));
 $('mode-basic').addEventListener('click', () => { state.mode = 'basic'; update(); });
