@@ -347,6 +347,20 @@ tr.alert td { background: var(--amber); }
 }
 .sim-entry img { width: 100%; border: 1px solid var(--line); border-radius: 14px; }
 .sim-entry p { margin: 0.5rem 0 1rem; }
+.sim-entry h3, .learn-more h3 { margin: 0; font-size: 1.45rem; line-height: 1.3; }
+.learn-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem; }
+.learn-more p { margin: 0.4rem 0 0.8rem; }
+
+.article section { margin: 2.4rem 0; }
+.article section > p, .article ol { max-width: 44rem; }
+.article figure { margin: 1.2rem 0; }
+.article figure img { width: 100%; height: auto; border-radius: 12px; }
+.article figure.narrow { max-width: 34rem; }
+.article figcaption { margin-top: 0.4rem; color: var(--muted); font-size: 1rem; }
+.article table { table-layout: auto; background: var(--paper); }
+.article td { white-space: nowrap; }
+.table-scroll { max-width: 44rem; overflow-x: auto; }
+.status.warn { background: var(--amber); border-color: var(--amber-edge); }
 
 @media (max-width: 980px) {
   .cards { grid-template-columns: 1fr; }

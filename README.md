@@ -6,7 +6,9 @@
 
 風機模擬實驗室在 `docs/simulator/`，見下面「風機模擬實驗室」。
 
-首頁由上到下：
+`docs/tunnel/` 是整台風機 3D 氣流模擬的圖和說明，`docs/files/worksheet-student.pdf` 是學生版學習單。含答案的教師版不要放進來，這個網站是公開的。
+
+首頁由上到下（最上面是「上課用」入口）：
 
 1. **整機規格**：三個設計器共用的數字（葉輪直徑、片數、齒輪比、發電機、整機重）。
 2. **待決定與待確認**：要老師拍板的事，加上下面接口表和檢核裡所有標黃的項目，自動集中成一張清單。
@@ -110,13 +112,13 @@ python3 -m http.server 8765 --directory docs
 
 ## 現在收了哪三個
 
-數字以各倉庫 main 的原始碼為準（讀取日 2026-12-14）。README 若和程式不同，以程式為準。
+數字以各倉庫 main 的原始碼為準（讀取日 2026-12-25）。README 若和程式不同，以程式為準。
 
 | 設計器 | 版本 | 版本出處 | 讀取時的 commit |
 | --- | --- | --- | --- |
 | 葉片壓模設計器 | 1.8.0 | `index.html` 標題與 README | `860d67a53a9b60540d0f7371f2cf8f7e2896cacf` |
 | 風力齒輪設計室 | 1.3.4 | `package.json` 與 `src/app.jsx` | `e65b1c5322a8fa37072fd3197b5bc33458034a99` |
-| 底座支架設計器 | 1.2.13 | `package.json` 與 `src/calc.mjs` 的 `VERSION` | `87c6dffc3b32b21823a592716938ecaf139293a7` |
+| 底座支架設計器 | 1.2.14 | `package.json` 與 `src/calc.mjs` 的 `VERSION` | `6a8110d995cca9c59e2cb9d8a7f56fc935ed64e6` |
 
 齒輪設計室的 README 標題仍寫 v1.3.1，頁面和 `package.json` 是 1.3.4。
 
